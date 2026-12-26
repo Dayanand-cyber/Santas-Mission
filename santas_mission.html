@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404: Santa Found</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070d22;font-family:Georgia,serif}
+canvas{position:fixed;inset:0}#fx{pointer-events:none}
+#txt{z-index:4;position:fixed;top:5%;width:100%;text-align:center;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none}
+h1{color:#ffd166;margin:0 12px;font-size:clamp(24px,5vw,50px)}p{margin:8px 16px;font-size:clamp(15px,2.4vw,23px)}
+#lost{position:fixed;inset:0;z-index:5;background:#05060c;color:#39ff88;display:flex;align-items:center;justify-content:center;text-align:center;font:bold clamp(22px,6vw,54px) monospace}
+</style></head><body>
+<div id="txt"><h1></h1><p></p></div><div id="lost">404<br>SANTA NOT FOUND</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script>
+const T=THREE, ren=new T.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;document.body.appendChild(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,300);
+scene.add(new T.HemisphereLight(0xaac4ff,0x334466,.75));
+const sun=new T.DirectionalLight(0xfff0cc,.7);sun.position.set(6,12,9);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:12,bottom:-6});sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+
+// GLSL sky: gradient, twinkling stars, aurora, moon
+const U={t:{value:0}};
+scene.add(new T.Mesh(new T.SphereGeometry(150,48,32),new T.ShaderMaterial({side:T.BackSide,uniforms:U,
+vertexShader:`varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`varying vec3 v;uniform float t;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+void main(){vec3 c=mix(vec3(.13,.17,.38),vec3(.02,.04,.12),clamp(v.y*2.5,0.,1.));
+vec2 g=v.xy*180.;c+=step(.993,h(floor(g)))*smoothstep(.4,0.,length(fract(g)-.5))*(.6+.4*sin(t*3.+h(floor(g))*40.));
+for(float i=0.;i<3.;i++){float y=.17+i*.045+.04*sin(v.x*6.+t*.5+i*2.);float a=exp(-abs(v.y-y)*38.)*(.5+.5*sin(v.x*25.-t+i*3.));c+=a*mix(vec3(.05,.5,.35),vec3(.35,.15,.55),i/2.)*.55;}
+float m=distance(v,normalize(vec3(.3,.22,-1.)));c+=vec3(1.,.95,.75)*(smoothstep(.032,.029,m)+.2*exp(-m*22.));
+gl_FragColor=vec4(c,1.);}`})));
+
+const M={},mat=c=>M[c]||(M[c]=new T.MeshLambertMaterial({color:c}));
+function add(p,geo,c,x=0,y=0,z=0,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;p.add(m);return m}
+const ball=(p,c,r,x,y,z,sx,sy,sz)=>add(p,new T.SphereGeometry(r,24,16),c,x,y,z,sx,sy,sz);
+const cyl=(p,c,a,b,h,x,y,z)=>add(p,new T.CylinderGeometry(a,b,h,24),c,x,y,z);
+const box=(p,c,w,h,d,x,y,z)=>add(p,new T.BoxGeometry(w,h,d),c,x,y,z);
+const tube=(p,c,r,pts)=>{const v=pts.map(a=>new T.Vector3(...a));add(p,new T.TubeGeometry(new T.CatmullRomCurve3(v),24,r,10),c);[v[0],v[v.length-1]].forEach(q=>ball(p,c,r,q.x,q.y,q.z))};
+const group=(p=scene,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+const RED=0xd62839,WHITE=0xffffff,GOLD=0xf5b83d,SKIN=0xe6a77e,INK=0x1b1224,BROWN=0x9b5f38,OLIVE=0x66794a;
+
+// landscape
+const ground=add(scene,new T.CircleGeometry(145,96),0xdce8fa);ground.rotation.x=-Math.PI/2;ground.castShadow=false;ground.receiveShadow=true;
+for(let i=-5;i<=5;i++){const h=6+(i*i*7)%5,x=i*7;add(scene,new T.ConeGeometry(6,h,7),0x2d426b,x,h/2,-28);add(scene,new T.ConeGeometry(6*.32,h*.32,7),0xeef4ff,x,h*.845,-27.9)}
+for(let i=-4;i<=4;i++){const x=i*3.6,g=group(scene,x,0,-11);box(g,0x5a3550,1.6,1.1,1,0,.55,0);add(g,new T.ConeGeometry(1.4,.9,4),0xeef4ff,0,1.55,0).rotation.y=.785;[-.4,.4].forEach(d=>box(g,GOLD,.34,.4,.05,d,.55,.52).material=new T.MeshBasicMaterial({color:0xffc85c}))}
+const lights=[];
+function tree(x,z,s){const g=group(scene,x,0,z);g.scale.setScalar(s);cyl(g,BROWN,.2,.25,.6,0,.3,0);
+for(let i=0;i<3;i++)add(g,new T.ConeGeometry(1.3-i*.3,1.4,20),0x1f6b45,0,1.1+i*.7,0);
+for(let i=0;i<30;i++){const y=.7+i*.085,r=1.25*(1-(y-.4)/3.1),a=i*2.4;const b=ball(g,[RED,GOLD,0x57c7ff][i%3],.07,Math.sin(a)*r,y,Math.cos(a)*r);b.material=new T.MeshBasicMaterial({color:[0xff5560,0xffd166,0x66ccff][i%3]});lights.push(b)}
+add(g,new T.OctahedronGeometry(.28),GOLD,0,3.35,0);return g}
+tree(6.3,-3,1.3);tree(-7,-5,1.1);
+
+function santa(){const g=group();
+ball(g,RED,.75,0,1.15,0,1,1.15,.85);cyl(g,INK,.74,.74,.2,0,1,0).scale.z=.86;box(g,GOLD,.34,.26,.1,0,1,.66);
+ball(g,SKIN,.48,0,2.25,.05);
+[[-.36,2.05],[-.27,1.84],[0,1.74],[.27,1.84],[.36,2.05],[-.14,1.95],[.14,1.95]].forEach(([x,y])=>ball(g,WHITE,.23,x,y,.34));
+[-1,1].forEach(d=>{ball(g,WHITE,.15,d*.13,2.13,.53,1.3,.7,.8);ball(g,INK,.055,d*.17,2.34,.5);add(g,new T.TorusGeometry(.12,.015,8,24),GOLD,d*.17,2.34,.54);ball(g,0xf08a80,.08,d*.3,2.2,.43,1,.6,.5)});
+ball(g,0xe8796b,.1,0,2.22,.55);
+cyl(g,WHITE,.5,.5,.18,0,2.6,0);add(g,new T.ConeGeometry(.45,.85,24),RED,.12,3.05,0).rotation.z=-.35;ball(g,WHITE,.14,.3,3.45,0);
+tube(g,RED,.17,[[-.55,1.6,0],[-.95,1.2,.2],[-.8,.95,.55]]);ball(g,0x1f6b45,.19,-.8,.95,.6);
+const arm=group(g,.55,1.65,0);tube(arm,RED,.17,[[0,0,0],[.5,.15,.1],[.65,.7,.15]]);ball(arm,0x1f6b45,.2,.67,.85,.15);g.arm=arm;return g}
+
+function reindeer(p,x){const g=group(p,x,0,0);g.legs=[];
+ball(g,BROWN,.5,0,.95,0,1.4,.9,.8);ball(g,0xe0b886,.18,-.72,1.1,0);
+tube(g,BROWN,.19,[[.4,1.05,0],[.72,1.35,0],[.82,1.75,0]]);
+ball(g,BROWN,.28,.9,1.9,0);ball(g,0xe0b886,.18,1.14,1.82,0,1.3,.9,1);ball(g,RED,.09,1.37,1.86,0).material=new T.MeshBasicMaterial({color:0xff2b3b});
+[-1,1].forEach(d=>{ball(g,INK,.045,1.04,1.99,d*.22);ball(g,BROWN,.09,.7,2.08,d*.24,.7,1.7,.6);
+tube(g,0xe8c48c,.035,[[.85,2.1,d*.12],[.68,2.4,d*.25],[.8,2.68,d*.3]]);tube(g,0xe8c48c,.03,[[.7,2.38,d*.25],[.95,2.52,d*.3]]);
+[-.4,.4].forEach(lx=>{const l=group(g,lx,.85,d*.22);tube(l,0x70452b,.075,[[0,0,0],[.04,-.4,0],[0,-.76,0]]);ball(l,INK,.1,.02,-.78,0,1.1,.6,1);g.legs.push(l)})});
+add(g,new T.TorusGeometry(.24,.05,8,24),RED,.69,1.37,0).rotation.set(1.57,.7,0);ball(g,GOLD,.08,.88,1.17,0);return g}
+
+// sleigh with Santa and reindeer
+const ride=group(),S=santa();ride.add(S);S.position.y=.15;
+[-.75,.75].forEach(z=>{tube(ride,GOLD,.06,[[-1.4,.5,z],[-1,.12,z],[.9,.12,z],[1.5,.4,z],[1.3,.7,z]]);box(ride,0xc1121f,2.4,.75,.1,0,.75,z);box(ride,GOLD,2.5,.1,.14,0,1.15,z)});
+box(ride,0x8c1020,2.4,.15,1.5,0,.45,0);box(ride,0xc1121f,.12,.9,1.5,-1.2,.85,0);ball(ride,0x8b5a2b,.6,-.9,1.55,-.3);
+const deer=[reindeer(ride,2.6),reindeer(ride,4.5)];tube(ride,GOLD,.025,[[1.2,.9,0],[2.4,1.15,0],[3.3,1.3,0],[5.2,1.35,0]]);
+
+function soldier(x){const g=group(scene,x,0,1);[-.2,.2].forEach(d=>{cyl(g,OLIVE,.16,.14,.8,d,.55,0);box(g,INK,.3,.2,.45,d,.1,.08)});
+cyl(g,OLIVE,.36,.4,.95,0,1.4,0);cyl(g,INK,.4,.4,.12,0,1.05,0);
+[0xff9933,WHITE,0x138808].forEach((c,i)=>box(g,c,.2,.06,.02,.14,1.7-i*.06,.39));
+ball(g,SKIN,.3,0,2.15,0);ball(g,0x3f5132,.34,0,2.3,0,1,.65,1);[-.1,.1].forEach(d=>ball(g,INK,.035,d,2.16,.29));
+tube(g,OLIVE,.11,[[-.35,1.75,0],[-.55,1.35,0],[-.5,.95,0]]);
+const up=group(g,.35,1.75,0),down=group(g,.35,1.75,0);tube(up,OLIVE,.11,[[0,0,0],[.5,.05,.1],[-.1,.45,.28]]);tube(down,OLIVE,.11,[[0,0,0],[.2,-.4,0],[.15,-.8,0]]);down.visible=false;g.salute=up;g.rest=down;return g}
+function woman(x){const g=group(scene,x,0,1);cyl(g,0xb8325a,.27,.62,1.3,0,.65,0);cyl(g,GOLD,.6,.63,.1,0,.06,0);cyl(g,0xb8325a,.3,.27,.6,0,1.55,0);
+tube(g,0xe8a33d,.09,[[-.25,1.85,.15],[0,1.55,.34],[.32,1.15,.34]]);
+[-1,1].forEach(d=>{tube(g,SKIN,.08,[[d*.3,1.75,0],[d*.44,1.35,.15],[d*.06,1.35,.42]]);ball(g,GOLD,.06,d*.3,2.08,.08)});
+ball(g,INK,.34,0,2.22,-.08);ball(g,SKIN,.29,0,2.17,.04);ball(g,INK,.31,0,2.3,-.04,1,.75,1);ball(g,INK,.17,0,2.2,-.38);
+box(g,0xff2a1a,.04,.04,.24,0,2.53,.06);ball(g,0xff2a1a,.03,0,2.3,.325);[-.1,.1].forEach(d=>ball(g,INK,.035,d,2.18,.32));return g}
+const army=[-.3,1.9,4.1].map(soldier),women=[1.9,4.1].map(woman),nurse=army[0];
+const gifts=[RED,0x236baf,0x9b4dca].map(c=>{const g=group();box(g,c,.6,.5,.6,0,0,0);box(g,GOLD,.14,.52,.62,0,0,0);box(g,GOLD,.62,.52,.14,0,0,0);[-.13,.13].forEach(d=>ball(g,GOLD,.11,d,.32,0));g.visible=false;return g});
+
+// ---------- extra detail ----------
+ren.shadowMap.type=T.PCFSoftShadowMap;sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;
+const dot=document.createElement('canvas');dot.width=dot.height=64;const dc=dot.getContext('2d'),gr=dc.createRadialGradient(32,32,0,32,32,32);
+gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');dc.fillStyle=gr;dc.fillRect(0,0,64,64);
+const halo=new T.CanvasTexture(dot);
+function glow(p,c,s,x,y,z){const m=new T.Sprite(new T.SpriteMaterial({map:halo,color:c,blending:T.AdditiveBlending,depthWrite:false,opacity:.55}));m.position.set(x,y,z);m.scale.set(s,s,1);p.add(m);return m}
+// rolling drifts, far back and front corners
+for(let i=-8;i<=8;i++){ball(scene,0xeaf2ff,1,i*3.3,-.55,-15-(i*i%3),2.8,.9+(i&1)*.4,1.5);ball(scene,0xf4f8ff,1,i*3.1+1,-.82,6+(i&1),1.8,1,1)}
+// pine forest
+for(let i=-13;i<=13;i++){const g=group(scene,i*2.3+(i%2)*.6,0,-19-(i*i%4));g.scale.setScalar(.8+(i*i%5)*.14);cyl(g,BROWN,.12,.16,.6,0,.3,0);
+for(let j=0;j<3;j++){add(g,new T.ConeGeometry(1-j*.23,1.1,12),0x1d5548,0,1+j*.6,0);add(g,new T.ConeGeometry((1-j*.23)*.45,.5,12),0xeef4ff,0,1.32+j*.6,0)}}
+// warm window glow and street lamps
+for(let i=-4;i<=4;i++)glow(scene,0xffa940,1.8,i*3.6,.6,-10.2);
+[-9,7.8].forEach(x=>{cyl(scene,0x26304f,.07,.1,3,x,1.5,-1);ball(scene,0xffe3a0,.2,x,3.1,-1).material=new T.MeshBasicMaterial({color:0xffe3a0});glow(scene,0xffc060,2.4,x,3.1,-.9);add(scene,new T.ConeGeometry(.34,.25,12),0x26304f,x,3.38,-1)});
+// tree stars and ornaments glow
+lights.forEach((b,i)=>{if(i%3==0)glow(b,b.material.color,.55,0,0,0)});
+// Santa: buttons, fur, boots, eyebrows, mittens cuffs
+[1.35,1.62].forEach(y=>ball(S,GOLD,.065,0,y,.66));cyl(S,WHITE,.66,.72,.16,0,.42,0).scale.z=.86;
+[-.3,.3].forEach(x=>{cyl(S,INK,.2,.2,.45,x,.25,.1);ball(S,INK,.23,x,.08,.28,1,.65,1.5)});
+[-.17,.17].forEach(x=>ball(S,WHITE,.08,x,2.48,.47,1.8,.55,.7));
+ball(S,WHITE,.18,-.8,1.08,.52,1,.6,1);ball(S.arm,WHITE,.18,.65,.68,.13,1,.6,1);
+for(let i=0;i<14;i++){const a=i*.449;ball(S,WHITE,.13,Math.sin(a)*.47,2.6,Math.cos(a)*.47)}
+// sleigh trim, sack gifts, bells
+[-.83,.83].forEach(z=>{for(let i=0;i<7;i++){const a=add(ride,new T.TorusGeometry(.13,.028,8,20),GOLD,-.95+i*.32,.74,z)}tube(ride,GOLD,.05,[[1.2,1.15,z*.9],[1.55,1.4,z*.9],[1.35,1.6,z*.9]])});
+[[-.95,2.1,RED],[-1.15,1.95,0x236baf],[-.65,2,0x1f8a55]].forEach(([x,y,c],i)=>{const g=group(ride,x,y,-.3);g.rotation.z=i*.4-.4;box(g,c,.38,.38,.38,0,0,0);box(g,GOLD,.08,.4,.4,0,0,0);box(g,GOLD,.4,.08,.4,0,0,0)});
+glow(ride,0xffc060,1,1.5,1.5,.8);
+deer.forEach(r=>{for(let i=0;i<4;i++)ball(r,GOLD,.05,-.35+i*.22,1.28,.36);glow(r,0xff3040,.6,1.4,1.86,.05);ball(r,0xe0b886,.3,.05,.78,.18,1.3,.6,.8)});
+// people: boots, belts, collars, smiles
+army.forEach(a=>{box(a,GOLD,.16,.12,.05,0,1.05,.41);[-.22,.22].forEach(x=>box(a,0x4d5f36,.2,.18,.06,x,1.45,.38));add(a,new T.TorusGeometry(.1,.015,6,16,3.14),0x8c3b30,0,2.06,.29).rotation.z=3.14});
+women.forEach(a=>{add(a,new T.TorusGeometry(.09,.015,6,16,3.14),0x8c2f39,0,2.08,.32).rotation.z=3.14;for(let i=0;i<12;i++){const n=i*.524;ball(a,GOLD,.035,Math.sin(n)*.57,.19,Math.cos(n)*.57)}});
+// Indian flag on a pole
+cyl(scene,0xd8d8e8,.06,.06,5,8.3,2.5,0);const flag=[0xff9933,WHITE,0x138808].map((c,i)=>{const m=add(scene,new T.PlaneGeometry(1.8,.36,20,1),c,9.25,4.8-i*.36,0);m.material=new T.MeshBasicMaterial({color:c,side:T.DoubleSide});return m});
+const chakra=add(scene,new T.TorusGeometry(.13,.025,8,24),0x1c3f94,9.25,4.44,.03);
+function wave(t){flag.forEach(m=>{const a=m.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i)+.9;a.setZ(i,Math.sin(x*3.5-t*5)*.13*x)}a.needsUpdate=true});chakra.position.z=Math.sin(.9*3.5-t*5)*.12+.03}
+
+// PixiJS overlay: snow and fireworks
+const app=new PIXI.Application({resizeTo:window,backgroundAlpha:0,antialias:true});app.view.id='fx';document.body.appendChild(app.view);
+const gfx=app.stage.addChild(new PIXI.Graphics());
+const snow=Array.from({length:220},()=>[Math.random(),Math.random(),1+Math.random()*2.5]),sparks=[];
+function boom(x,y){const c=[0xff9933,0xffffff,0x3ddc5a,0xffd166][Math.random()*4|0];for(let i=0;i<70;i++){const a=Math.random()*6.283,v=1+Math.random()*4;sparks.push({x,y,dx:Math.cos(a)*v,dy:Math.sin(a)*v,c,l:1})}}
+addEventListener('pointerdown',e=>boom(e.clientX,e.clientY));
+
+// GSAP story
+const h=document.querySelector('h1'),p=document.querySelector('p');let finale=false;
+function say(a,b){h.textContent=a;p.textContent=b;gsap.fromTo('#txt',{opacity:0,y:-25},{opacity:1,y:0,duration:.8})}
+function cast(s,w){army.forEach((a,i)=>{a.visible=s>i;a.salute.visible=true;a.rest.visible=false});women.forEach(a=>a.visible=w)}
+function park(){gsap.set(ride.position,{x:-6.5,y:0,z:0});gsap.set(ride.scale,{x:.8,y:.8,z:.8})}
+const tl=gsap.timeline({repeat:-1});
+function deliver(at,who){gifts.forEach((g,i)=>{const x=-.3+i*2.2,s=at+1+i*.7;
+tl.set(g,{visible:true},s).fromTo(g.position,{x:-6.5,z:1},{x,z:2,duration:1.4,ease:'none',immediateRender:false},s)
+.fromTo(g.position,{y:2},{y:4.5,duration:.7,ease:'power2.out',immediateRender:false},s).to(g.position,{y:.3,duration:.7,ease:'bounce.out'},s+.7)
+.call(()=>{const a=who(i);if(a.salute){a.salute.visible=false;a.rest.visible=true}gsap.to(a.position,{y:.4,duration:.25,yoyo:true,repeat:1})},null,s+1.4)});
+tl.set(gifts.map(g=>g),{visible:false},at+7)}
+tl.call(()=>{finale=false;cast(0,false);park();ride.visible=false;say('','');gsap.set('#lost',{display:'flex',opacity:1,x:0})},null,0)
+.to('#lost',{x:12,duration:.05,yoyo:true,repeat:11},1.2).to('#lost',{opacity:0,duration:.5},2)
+.set('#lost',{display:'none'},2.5)
+.call(()=>{ride.visible=true;ride.position.x=-2.5;say('404: SANTA FOUND','This year, Santa has a special mission...');gsap.from(ride.scale,{x:0,y:0,z:0,duration:1.2,ease:'elastic.out(1,.5)'})},null,2.5)
+.call(()=>say("SANTA'S SPECIAL DELIVERY",'A little magic for those who protect us'),null,7)
+.fromTo(ride.position,{x:-16,y:2.5},{x:13,y:4,duration:7,ease:'none',immediateRender:false},7)
+.call(()=>{park();cast(3,false);say('TO OUR BRAVE SOLDIERS','Your courage protects our tomorrow.')},null,14);
+deliver(14,i=>army[i]);
+tl.call(()=>{cast(1,true);say('A TRIBUTE TO WOMEN','To the women whose courage inspires generations.')},null,21);
+deliver(21,i=>[nurse,...women][i]);
+tl.call(()=>{cast(1,true);finale=true;say('MERRY CHRISTMAS, INDIA!','Some heroes wear red. Some wear olive green. We celebrate them all.')},null,28).to({},{duration:0},36);
+
+// ---------- cinematic layer ----------
+const style=document.createElement('style');style.textContent=`
+#bar{position:fixed;left:0;top:0;height:4px;background:#ffd166;z-index:6}
+#ui{position:fixed;bottom:14px;width:100%;display:flex;gap:10px;justify-content:center;z-index:7}
+button{font:bold 16px Georgia,serif;border:1px solid #ffd166;background:#0b1433cc;color:#fff;padding:10px 20px;border-radius:30px;cursor:pointer}
+#go{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:8;background:#d62839;white-space:nowrap}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 18vmin #000b}h1 span{display:inline-block;white-space:pre}`;
+document.head.appendChild(style);
+document.body.insertAdjacentHTML('beforeend','<div id="vig"></div><div id="bar"></div><div id="ui" hidden><button id="pause">Pause</button><button id="mute">Mute music</button><button id="again">Replay</button></div><button id="go">Find Santa</button>');
+const $=id=>document.getElementById(id);
+
+// titles drop in letter by letter
+say=(a,b)=>{h.innerHTML=[...a].map(c=>'<span>'+c+'</span>').join('');p.textContent=b;
+if(a)gsap.from(h.children,{y:-40,opacity:0,rotation:25,duration:.6,stagger:.03,ease:'back.out(2)'});gsap.fromTo(p,{opacity:0,y:15},{opacity:1,y:0,duration:.8,delay:.6})};
+
+// camera shots for each chapter: offset, distance factor, look target
+const view={x:0,y:4.5,k:1,lx:0,ly:3},mouse={x:0,y:0};
+const shot=(at,from,to,dur=6.9)=>tl.fromTo(view,from,{...to,duration:dur,ease:'sine.inOut',immediateRender:false},at);
+shot(2.5,{x:-4,y:2.5,k:.55,lx:-2.5,ly:2},{x:0,y:4.5,k:1,lx:0,ly:3},4.4);
+shot(7,{x:6,y:3,k:1.05,lx:-2,ly:3.5},{x:-6,y:5,k:.9,lx:2,ly:4});
+shot(14,{x:-5,y:3,k:.8,lx:-2,ly:2},{x:3,y:4,k:1,lx:0,ly:2.8});
+shot(21,{x:5,y:2.8,k:.78,lx:2,ly:2},{x:-2,y:4.2,k:1,lx:0,ly:2.8});
+shot(28,{x:0,y:2,k:.8,lx:0,ly:2},{x:0,y:6,k:1.15,lx:0,ly:4},7.9);
+addEventListener('pointermove',e=>{gsap.to(mouse,{x:e.clientX/innerWidth-.5,y:e.clientY/innerHeight-.5,duration:1})});
+
+// fireworks of joy wherever a gift lands
+[14,21].forEach(start=>[0,1,2].forEach(i=>tl.call(()=>{const v=new T.Vector3(-.3+i*2.2,3,2).project(cam);boom((v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight);chime.triggerAttackRelease(['C6','E6','G6'][i],'8n')},null,start+2.4+i*.7)));
+
+// music made in code with Tone.js: Jingle Bells (1857, public domain)
+const vol=new Tone.Volume(-10).toDestination();
+const bell=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle'},envelope:{attack:.01,decay:.3,sustain:.1,release:1}}).connect(vol);
+const chime=new Tone.PolySynth(Tone.Synth).connect(vol);
+const tune='E E E - E E E - E G C D E - - - F F F F F E E E E D D E D - G -'.split(' ');
+new Tone.Sequence((time,n)=>{if(n!=='-')bell.triggerAttackRelease(n+'5','8n',time)},tune,'8n').start(0);
+Tone.Transport.bpm.value=112;
+
+tl.pause(0);say('404: SANTA FOUND','Turn your sound on, then go and find him.');$('lost').style.display='none';ride.visible=false;cast(0,false);
+$('go').onclick=async()=>{await Tone.start();$('go').remove();$('ui').hidden=false;Tone.Transport.start();tl.restart()};
+$('pause').onclick=e=>{const stop=!tl.paused();tl.paused(stop);stop?Tone.Transport.pause():Tone.Transport.start();e.target.textContent=stop?'Play':'Pause'};
+$('mute').onclick=e=>{vol.mute=!vol.mute;e.target.textContent=vol.mute?'Play music':'Mute music'};
+$('again').onclick=()=>{gsap.set(gifts.map(g=>g),{visible:false});tl.restart();Tone.Transport.start();$('pause').textContent='Pause'};
+gsap.ticker.add(()=>$('bar').style.width=tl.progress()*100+'%');
+
+// ---------- judge's improvements ----------
+style.textContent+=`
+#hunt{position:fixed;inset:0;z-index:9;background:#050a1ccc;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;color:#fff;font-size:22px;text-align:center}
+#note{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:6;width:min(90vw,520px);background:#fff6e0;color:#3a1c22;border:3px solid #ffb938;border-radius:12px;padding:8px 14px;font-size:16px;line-height:1.5;text-align:center}`;
+
+// Santa blinks, waves at the camera and laughs
+const eyes=S.children.filter(m=>m.geometry&&m.geometry.parameters&&m.geometry.parameters.radius===.055);
+gsap.to(eyes.map(m=>m.scale),{y:.1,duration:.09,yoyo:true,repeat:1,onComplete:function(){gsap.delayedCall(2.2,()=>this.restart())}});
+const greet={a:0};
+function laugh(){p.textContent='Ho ho ho! You found me!';gsap.to(S.scale,{y:.92,x:1.07,duration:.18,yoyo:true,repeat:5});gsap.to(greet,{a:.55,duration:.25,yoyo:true,repeat:7})}
+tl.call(laugh,null,4.6);
+
+// gifts open and reveal something personal
+document.body.insertAdjacentHTML('beforeend','<div id="note" hidden></div>');
+const note=$('note');
+const letters=gifts.map(g=>{const m=box(g,0xfff6e0,.5,.34,.04,0,.2,0);box(m,RED,.1,.1,.03,0,0,.03);m.visible=false;return m});
+const wishes={14:['A letter from home: “We are so proud of you.”','A warm scarf, knitted by Maa.','A family photo, to keep close at the border.'],
+21:['For her service: a star of gratitude.','A diya, so that no night feels too dark.','A note: “You are not alone. India stands with you.”']};
+[0,14,21,28].forEach(at=>tl.call(()=>{note.hidden=true;note.innerHTML='';letters.forEach(m=>m.visible=false)},null,at));
+[14,21].forEach(at=>[0,1,2].forEach(i=>tl.call(()=>{const m=letters[i];m.visible=true;gsap.fromTo(m.position,{y:.2},{y:1,duration:.6,ease:'back.out(2)',immediateRender:false});
+note.hidden=false;note.insertAdjacentHTML('beforeend','<div>'+wishes[at][i]+'</div>');gsap.from(note.lastChild,{opacity:0,x:-20,duration:.4})},null,at+2.4+i*.7)));
+
+// everyone gathers for a slow ending
+const plainCast=cast;
+cast=(s,w)=>{plainCast(s,w);army.forEach((a,i)=>a.position.x=-.3+i*2.2);women.forEach((a,i)=>a.position.x=1.9+i*2.2)};
+tl.call(()=>{army.forEach(a=>a.visible=true);[...army,...women].forEach((a,i)=>gsap.fromTo(a.position,{x:9},{x:-.8+i*1.5,duration:2,delay:i*.2,ease:'power2.out'}))},null,28.05);
+tl.call(()=>{say('NO HERO IS FORGOTTEN','Merry Christmas. Jai Hind.');for(let i=1;i<6;i++)boom(innerWidth*i/6,innerHeight*.3)},null,35);
+tl.to({},{duration:6},36);
+
+// the hunt: two wrong places, then Santa
+function hunt(){document.body.insertAdjacentHTML('beforeend','<div id="hunt"><b>Where is Santa?</b><button>Behind the tree</button><button>Inside the house</button><button>Under the snow</button><span></span></div>');
+const box_=$('hunt'),hint=box_.querySelector('span');let tries=0;
+box_.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.disabled=true;b.style.opacity=.4;tries++;chime.triggerAttackRelease(tries<3?'C3':'C6','8n');
+if(tries<3){hint.textContent=['Only ornaments here. Try again.','Just cookie crumbs. He was close!'][tries-1];gsap.fromTo(box_,{x:-12},{x:0,duration:.4,ease:'elastic.out(1,.2)'})}
+else{box_.remove();$('ui').hidden=false;Tone.Transport.start();tl.restart()}})}
+$('go').onclick=async()=>{await Tone.start();$('go').remove();hunt()};
+
+function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let next=0;
+ren.setAnimationLoop(ms=>{const t=ms/1000;U.t.value=t;wave(t);
+const d=Math.max(17,25/cam.aspect)*view.k;cam.position.set(view.x+mouse.x*2,view.y-mouse.y,d);cam.lookAt(view.lx,view.ly,0);
+S.arm.rotation.z=Math.sin(t*6)*.25+greet.a;deer.forEach((r,j)=>{r.position.y=Math.abs(Math.sin(t*5+j))*.15;r.legs.forEach((l,i)=>l.rotation.z=Math.sin(t*8+i*1.7+j)*.4)});
+lights.forEach((b,i)=>b.scale.setScalar(.8+.4*Math.max(0,Math.sin(t*3+i))));
+if(finale&&t>next){next=t+.5;boom(innerWidth*(.1+Math.random()*.8),innerHeight*(.2+Math.random()*.25))}
+gfx.clear();const W=innerWidth,H=innerHeight;
+snow.forEach(([x,y,r])=>gfx.beginFill(0xffffff,.8).drawCircle(x*W+Math.sin(t+y*20)*15,(y*H+t*r*20)%H,r).endFill());
+for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.dx;s.y+=s.dy;s.dx*=.97;s.dy=s.dy*.97+.05;s.l-=.012;if(s.l<=0){sparks.splice(i,1);continue}gfx.lineStyle(2,s.c,s.l).moveTo(s.x,s.y).lineTo(s.x-s.dx*3,s.y-s.dy*3).lineStyle(0)}
+ren.render(scene,cam)});
+</script></body></html>
